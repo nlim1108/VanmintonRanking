@@ -30,7 +30,7 @@ const TB=[[0,3,1,2],[4,7,5,6],[0,5,1,4],[2,7,3,6],[0,6,2,4],[1,7,3,5]];s.sch=s.m
 function valid(a,b){const w=Math.max(a,b),l=Math.min(a,b);if(!Number.isInteger(a)||!Number.isInteger(b)||l<0)return false;return S.pre?w===15&&l<15:(w===21&&l<=19)||(w>21&&w<=30&&w-l===2)||(w===30&&l===29)}
 const done=i=>S.done.filter(m=>!m.pre&&m.t.includes(i)).length;
 function plan(c){if(S.pre||!S.last||c>2)return null;const q=S.mem[c],must=q.filter(i=>S.last[i]===undefined),come=q.filter(i=>S.last[i]!==undefined&&S.last[i]!==c);return{must,come,need:Math.max(0,4-must.length)}}
-function pairs(){const m={};[...S.done,...entries().filter(Boolean)].forEach(g=>[[g.t[0],g.t[1]],[g.t[2],g.t[3]]].forEach(([a,b])=>{const k=Math.min(a,b)+'-'+Math.max(a,b);m[k]=(m[k]||0)+1}));return m}
+function pairs(){const m={};[...S.done,...entries().filter(Boolean)].filter(g=>!g.pre).forEach(g=>[[g.t[0],g.t[1]],[g.t[2],g.t[3]]].forEach(([a,b])=>{const k=Math.min(a,b)+'-'+Math.max(a,b);m[k]=(m[k]||0)+1}));return m}
 function history(c){const m=pairs(),q=c===3?S.p.map((_,i)=>i):S.mem[c],l=Object.entries(m).filter(([k])=>k.split('-').every(i=>q.includes(Number(i)))).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k.split('-').map(i=>nm(Number(i))).join('·')+' ('+n+'번)');return l.length?`<details><summary>이미 팀 했던 조 ${l.length}개 (다른 파트너 추천)</summary><p><small>${l.join(', ')}</small></p></details>`:''}
 function advice(c){const p=plan(c);if(!p)return'';const list=a=>a.map(i=>nm(i)+'('+done(i)+'게임)').join(', ');let h=`<p>🔴 <b>먼저 뛰기 추천:</b> ${p.must.map(nm).join(', ')}</p>`;
 if(!p.need)return h;const o=[...p.come].sort((a,b)=>done(a)-done(b));if(o.length<p.need)return h+`<p>새로 온 사람: ${list(o)}. 남은 자리는 남은 인원 중에서 정하세요.</p>`;
