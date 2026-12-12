@@ -1,0 +1,77 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>배드민턴 랭킹전</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--g:#14805a}body{margin:0 auto;max-width:640px;padding:14px;font:16px/1.5 system-ui,sans-serif}
+.c{border:2px solid #8886;border-top:8px solid var(--g);border-radius:4px;padding:10px;margin:12px 0}
+input,select,textarea,button{font:inherit;padding:8px;box-sizing:border-box}textarea{width:100%}
+input.n{width:64px}button{background:var(--g);color:#fff;border:0;border-radius:4px;margin:4px 4px 4px 0}
+#note{background:#f2c230;color:#222;padding:10px;border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #8886;padding:4px;text-align:left}
+</style></head><body><h1>🏸 배드민턴 랭킹전</h1><p id="net">연결 중…</p><div id="app"></div>
+<script>
+const U='https://vanmintonranking1213-default-rtdb.firebaseio.com/g',PT=[15,10,7],N='ABC';
+let S=null,SC={},D={},draft=['','',''];
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nm=i=>esc(S.p[i]);
+async function req(path,opt){const r=await fetch(U+path+'.json',opt);if(!r.ok)throw r.status;return r}
+async function load(){try{const d=await(await req('',{cache:'no-store'})).json()||{};S=d.st?JSON.parse(d.st):null;SC=d.s||{};$('net').textContent='실시간 연결됨';draw()}catch(e){$('net').textContent='연결 실패. 인터넷과 Firebase Rules를 확인하세요.'}}
+const put=(p,v)=>req(p,{method:'PUT',body:JSON.stringify(v)});
+const SP=[[0,1,2,3],[0,2,1,3],[0,3,1,2]],key=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b);
+function best(f,pt){let b,v=1e9;SP.forEach((o,k)=>{const x=o.map(i=>f[i]),s=(pt[key(x[0],x[1])]||0)+(pt[key(x[2],x[3])]||0);if(s<v){v=s;b=k}});return b}
+const ok=r=>r&&r.a!==r.b&&r.a>=0&&r.b>=0&&Number.isInteger(r.a)&&Number.isInteger(r.b);
+const k2=c=>`${S.id}_${S.r}_${c}`;
+function team(c){const r=SC[k2(c)],q=S.q[c];if(!r||!q.c.includes(r.x))return null;return SP[r.o].map(i=>[...q.f,r.x][i])}
+function start(){const g=draft.map(t=>t.split(/[,\n]/).map(s=>s.trim()).filter(Boolean));
+if(g.flat().length!==21)return alert('지금 '+g.flat().length+'명이에요. 정확히 21명을 입력하세요.');
+if(g.some(a=>a.length<4)||g[0].length>7)return alert('각 조는 4명 이상, A조는 7명 이하여야 해요.');
+const pin=prompt('진행자 비밀번호를 정하세요');if(!pin)return;
+const s={id:Date.now(),pin,p:[],grp:[],pt:{},r:0,h:[]};
+s.pre=g.map((a,gi)=>{const ids=a.map(n=>{s.grp.push(gi);return s.p.push(n)-1}),c={};ids.forEach(i=>c[i]=0);
+return Array.from({length:Math.ceil(ids.length*(ids.length%4?4:3)/4)},()=>{const f=[...ids].sort((x,y)=>c[x]-c[y]||Math.random()-.5).slice(0,4);f.forEach(i=>c[i]++);const t=SP[best(f,s.pt)].map(i=>f[i]);[key(t[0],t[1]),key(t[2],t[3])].forEach(k=>s.pt[k]=(s.pt[k]||0)+1);return t})});
+put('/st',JSON.stringify(s)).then(load)}
+function preList(){return S.pre.flatMap((a,g)=>a.map((t,i)=>({t,g,k:`${S.id}_p${g}_${i}`})))}
+async function change(fn){if(prompt('진행자 비밀번호')!==S.pin)return alert('비밀번호가 달라요.');
+try{const r=await req('/st',{headers:{'X-Firebase-ETag':'true'}}),tag=r.headers.get('ETag'),now=JSON.parse(await r.json());
+if(now.r!==S.r)return load();await load();const s=fn();if(!s)return;
+await req('/st',{method:'PUT',headers:{'if-match':tag},body:JSON.stringify(JSON.stringify(s))})}catch(e){alert('저장 실패. 다시 눌러주세요.')}load()}
+function place(){change(()=>{const all=preList();if(!all.every(m=>ok(SC[m.k])))return alert('예선 점수를 모두 저장하세요.');
+const st=S.p.map(()=>({g:0,w:0,d:0}));all.forEach(m=>{const d=SC[m.k].a-SC[m.k].b;m.t.forEach((i,j)=>{const x=j<2?d:-d;st[i].g++;st[i].d+=x;if(x>0)st[i].w++})});
+const cmp=(a,b)=>st[b].w/st[b].g-st[a].w/st[a].g||st[b].d/st[b].g-st[a].d/st[a].g,rank={};
+[0,1,2].forEach(g=>S.p.map((_,i)=>i).filter(i=>S.grp[i]===g).sort(cmp).forEach((i,n)=>rank[i]=n));
+const o=S.p.map((_,i)=>i).sort((a,b)=>(S.grp[a]>0)-(S.grp[b]>0)||rank[a]-rank[b]||cmp(a,b));
+return{...S,r:1,q:[0,7,14].map(x=>{const q=o.slice(x,x+7).sort(()=>Math.random()-.5);return{f:q.slice(0,3),c:q.slice(3)}})}})}
+function next(){change(()=>{const res=[0,1,2].map(c=>({t:team(c),r:SC[k2(c)]}));if(!res.every(m=>m.t&&ok(m.r)))return alert('세 코트 점수를 모두 저장하세요.');
+const s=JSON.parse(JSON.stringify(S)),w=[],l=[];
+res.forEach((m,c)=>{const a=m.r.a>m.r.b;w[c]=a?m.t.slice(0,2):m.t.slice(2);l[c]=a?m.t.slice(2):m.t.slice(0,2);[key(m.t[0],m.t[1]),key(m.t[2],m.t[3])].forEach(k=>s.pt[k]=(s.pt[k]||0)+1)});
+const mv=[[...w[0],...w[1]],[...l[0],...w[2]],[...l[1],...l[2]]];
+s.h.push({r:S.r,q:S.q,pt:S.pt,m:res.map(m=>[m.t,m.r.a,m.r.b])});
+s.q=S.q.map((q,c)=>({f:q.c.filter(i=>i!==res[c].r.x),c:mv[c]}));s.r++;return s})}
+function undo(){change(()=>{const s=JSON.parse(JSON.stringify(S)),p=s.h.pop();if(!p)return;s.r=p.r;s.q=p.q;s.pt=p.pt;return s})}
+function reset(){change(()=>{if(confirm('모든 기록을 지울까요?'))put('/st',null).then(load)})}
+async function save(k,c){const d=D[k]||{},old=SC[k]||{},v=f=>d[f]??old[f];
+const r={a:Number(v('a')??NaN),b:Number(v('b')??NaN)};
+if(c!==undefined){r.x=Number(v('x')??NaN);if(!S.q[c].c.includes(r.x))return alert('가위바위보 승자를 선택하세요.');r.o=Number(v('o')??best([...S.q[c].f,r.x],S.pt))}
+if(!ok(r)||v('a')===''||v('b')==='')return alert('점수를 확인하세요. 동점은 안 돼요.');
+try{await put('/s/'+k,r);delete D[k];load()}catch(e){alert('저장 실패')}}
+function set(k,f,v){(D[k]=D[k]||{})[f]=v;if(f==='x'||f==='o')draw()}
+function inputs(k){const v=f=>esc(D[k]?.[f]??SC[k]?.[f]??'');return['a','b'].map(f=>`<input class="n" type="number" inputmode="numeric" aria-label="${f} 팀 점수" value="${v(f)}" oninput="set('${k}','${f}',this.value)">`).join(' : ')}
+function court(c){const q=S.q[c],k=k2(c),x=D[k]?.x??SC[k]?.x;let h=`<div class="c"><b>코트 ${N[c]}</b> (승리 ${PT[c]}점 + 점수차)<p>바로 출전: <b>${q.f.map(nm).join(', ')}</b><br>가위바위보: ${q.c.map(nm).join(', ')}</p><select aria-label="가위바위보 승자" onchange="set('${k}','x',Number(this.value))"><option value="">가위바위보 승자 선택</option>${q.c.map(i=>`<option value="${i}" ${Number(x)===i&&x!==undefined?'selected':''}>${nm(i)}</option>`).join('')}</select>`;
+if(x!==undefined&&q.c.includes(Number(x))){const f=[...q.f,Number(x)],o=Number(D[k]?.o??SC[k]?.o??best(f,S.pt)),t=SP[o].map(i=>nm(f[i]));
+h+=`<p>${t[0]} · ${t[1]} <b>vs</b> ${t[2]} · ${t[3]} <button onclick="set('${k}','o',${(o+1)%3})">팀 바꾸기</button></p>${inputs(k)} <button onclick="save('${k}',${c})">코트 ${N[c]} 저장</button>`}
+return h+(SC[k]?' <p>✅ 저장됨</p>':'')+'</div>'}
+function table(){const p=S.p.map((n,i)=>({n,i,pts:0,g:0,w:0,d:0,pre:0}));
+preList().forEach(m=>{if(ok(SC[m.k]))m.t.forEach(i=>p[i].pre++)});
+const ms=S.h.flatMap(h=>h.m.map((m,c)=>[...m,c]));
+if(S.r)[0,1,2].forEach(c=>{const t=team(c),r=SC[k2(c)];if(t&&ok(r))ms.push([t,r.a,r.b,c])});
+ms.forEach(([t,a,b,c])=>t.forEach((i,j)=>{const d=j<2?a-b:b-a;p[i].g++;p[i].d+=d;if(d>0){p[i].w++;p[i].pts+=PT[c]+d}}));
+p.sort((a,b)=>b.pts-a.pts||b.d-a.d||b.w-a.w);
+return'<h2>순위</h2><table><tr><th>#</th><th>이름</th><th>점수</th><th>승</th><th>득실</th><th>승강전</th><th>총 게임</th></tr>'+p.map((x,n)=>`<tr><td>${n+1}</td><td>${esc(x.n)}</td><td>${x.pts}</td><td>${x.w}</td><td>${x.d}</td><td>${x.g}</td><td>${x.g+x.pre}</td></tr>`).join('')+'</table>'}
+function draw(){const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.type!=='select-one')return;
+let h;
+if(!S)h=['A조','B1조','B2조'].map((l,i)=>`<h2>${l}</h2><textarea rows="3" aria-label="${l}" placeholder="이름을 쉼표로 구분" oninput="draft[${i}]=this.value">${esc(draft[i])}</textarea>`).join('')+'<button onclick="start()">시작 (총 21명)</button>';
+else if(!S.r)h=preList().map(m=>`<div class="c">${['A','B1','B2'][m.g]}조: ${nm(m.t[0])} · ${nm(m.t[1])} <b>vs</b> ${nm(m.t[2])} · ${nm(m.t[3])}<br>${inputs(m.k)} <button onclick="save('${m.k}')">저장</button>${SC[m.k]?' ✅':''}</div>`).join('')+'<button onclick="place()">진행자: 코트 배정</button>'+table();
+else h=`<h2>승강전 ${S.r}라운드</h2>`+(S.r>1?'<p id="note">직전에 쉰 3명은 바로 코트로 들어가세요. 승패로 이 코트에 남거나 새로 온 두 듀오(4명)는 가위바위보로 남은 1자리를 정해주세요.</p>':'<p id="note">표시된 4명은 가위바위보로 남은 1자리를 정해주세요.</p>')+[0,1,2].map(court).join('')+'<button onclick="next()">진행자: 다음 라운드</button><button onclick="undo()">진행자: 되돌리기</button>'+table();
+if(S)h+='<p><button onclick="reset()">진행자: 처음부터</button></p>';$('app').innerHTML=h}
+document.addEventListener('focusout',()=>setTimeout(()=>S&&draw(),200));
+load();const es=new EventSource(U+'.json');['put','patch'].forEach(e=>es.addEventListener(e,load));
+</script></body></html>
