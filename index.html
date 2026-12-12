@@ -63,9 +63,9 @@ const order=[...S.mem[c],...S.p.map((_,i)=>i).filter(i=>!S.mem[c].includes(i))];
 const sel=j=>`<select aria-label="선수 ${j+1}" onchange="set('${k}','p${j}',this.value)"><option value="">선수 선택</option>${order.map(i=>`<option value="${i}" ${String(D[k]?.['p'+j])===String(i)?'selected':''}>${nm(i)}</option>`).join('')}</select>`;
 return`<div class="c">${title}<p><small>이 코트 인원: ${S.mem[c].map(nm).join(', ')}</small></p><p>팀 1: ${sel(0)} ${sel(1)} ${num('a')}</p><p>팀 2: ${sel(2)} ${sel(3)} ${num('b')}</p><button onclick="submit(${c})">코트 ${N[c]} 결과 저장</button></div>`}
 function table(){const p=S.p.map(n=>({n,pts:0,g:0,w:0,d:0,all:0}));
-[...S.done,...entries().filter(Boolean)].forEach(m=>m.t.forEach((i,j)=>{const x=p[i],d=j<2?m.a-m.b:m.b-m.a;x.all++;if(m.pre)return;x.g++;x.d+=d;if(d>0){x.w++;x.pts+=PT[m.c]+d}}));
-p.sort((a,b)=>b.pts-a.pts||b.d-a.d||b.w-a.w);
-return'<h2>순위</h2><table><tr><th>#</th><th>이름</th><th>점수</th><th>승</th><th>득실</th><th>승강전</th><th>총 게임</th></tr>'+p.map((x,n)=>`<tr><td>${n+1}</td><td>${esc(x.n)}</td><td>${x.pts}</td><td>${x.w}</td><td>${x.d}</td><td>${x.g}</td><td>${x.all}</td></tr>`).join('')+'</table>'}
+[...S.done,...entries().filter(Boolean)].forEach(m=>m.t.forEach((i,j)=>{const x=p[i],d=j<2?m.a-m.b:m.b-m.a;if(!!m.pre!==S.pre)return;x.g++;x.d+=d;if(d>0){x.w++;if(!m.pre)x.pts+=PT[m.c]+d}}));
+p.sort((a,b)=>b.pts-a.pts||b.w-a.w||b.d-a.d);
+return'<h2>순위</h2><table><tr><th>#</th><th>이름</th><th>게임수</th><th>승</th><th>패</th><th>득실차</th><th>점수</th></tr>'+p.map((x,n)=>`<tr><td>${n+1}</td><td>${esc(x.n)}</td><td>${x.g}</td><td>${x.w}</td><td>${x.g-x.w}</td><td>${x.d}</td><td>${x.pts}</td></tr>`).join('')+'</table>'}
 function draw(){const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName))return;let h;
 if(!S)h=['A조','B1조','B2조'].map((l,i)=>`<h2>${l}</h2><textarea rows="3" aria-label="${l}" placeholder="이름을 쉼표로 구분" oninput="draft[${i}]=this.value">${esc(draft[i])}</textarea>`).join('')+'<button onclick="start()">시작 (총 21명)</button>';
 else h=`<h2>${S.pre?'예선':'승강전'} · ${S.n}${S.pre?' / '+last():''}라운드</h2>`+(!S.pre&&S.h.length?'<p id="note">직전에 쉰 3명은 바로 코트로 들어가세요. 승패로 이 코트에 남거나 새로 온 두 듀오(4명)는 가위바위보로 남은 1자리를 정해주세요.</p>':'')+[0,1,2].map(court).join('')+'<button onclick="next()">진행자: 다음 라운드</button>'+(S.pre?'<button onclick="place()">진행자: 예선 끝, 코트 배정</button>':'')+'<button onclick="undo()">진행자: 되돌리기</button>'+table()+'<p><button onclick="reset()">진행자: 처음부터</button></p>';
