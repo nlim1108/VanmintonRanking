@@ -11,7 +11,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const U='https://vanmintonranking1213-default-rtdb.firebaseio.com/v3',LV=[15,10,7],C='ABCDE';
-let S=null,SC={},D={},draft=['신창교, 서지민, 이윤희, 이큰샘, 서유진, 정윤회, 홍영진','유지환, 구자형, 조성화, 임호현, 박준혁, 유형주','김현구, 정일현, 이용우, 김정호, 김수상, 김혁중'];
+let S=null,SC={},D={},M='block',DR={block:['신창교, 서지민, 이윤희, 이큰샘, 서유진, 정윤회, 홍영진','유지환, 구자형, 조성화, 임호현, 박준혁, 유형주','김현구, 정일현, 이용우, 김정호, 김수상, 김혁중'],rr:['신창교, 서지민, 이윤희, 이큰샘, 서유진, 정윤회, 홍영진','유지환, 조성화, 임호현, 김현구, 김정호, 김혁중','구자형, 박준혁, 정일현, 이용우, 김수상, 유형주']},draft=DR.block;
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nm=i=>esc(S.p[i]),key=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b);
 const req=(p,o)=>fetch(U+p+'.json',o),save=s=>req('/st',{method:'PUT',body:JSON.stringify(JSON.stringify(s))});
 async function load(){try{const r=await req('',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json()||{};S=d.st?JSON.parse(d.st):null;SC=d.s||{};$('net').textContent='실시간 연결됨';draw()}catch(e){$('net').textContent='연결 실패. 인터넷과 Firebase Rules를 확인하세요.'}}
@@ -101,8 +101,9 @@ const wb=book([['개인 요약',[['최종','이름','점수','게임','승','패
 ['전체 경기',[HEAD,...all.map(row)]],...P.map((x,i)=>[(i+1)+'_'+x.n,playerRows(x)])]);if(wb)XLSX.writeFile(wb,'vanminton_전체결과.xlsx')}
 function dlOne(){const v=$('who').value;if(v==='')return alert('선수를 선택하세요.');const x=stats().P[v],wb=book([[x.n,playerRows(x)]]);if(wb)XLSX.writeFile(wb,'vanminton_'+x.n+'.xlsx')}
 const btn=(f,t)=>`<button onclick="${f}()">${t}</button>`;
+function pick(m){M=m;draft=DR[m];draw()}
 function draw(){const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName))return;let h;
-if(!S)h=['A코트 (A조 + 올라갈 B조)','B1 (코트 B)','B2 (코트 C)'].map((l,i)=>`<h2>${l}</h2><textarea rows="4" aria-label="${l}" placeholder="이름을 쉼표로 구분 (실력 순서대로)" oninput="draft[${i}]=this.value">${esc(draft[i])}</textarea>`).join('')+`<h2>진행 방식 선택</h2><button onclick="start('block')">1) 블록 방식 (블록마다 2명씩 승강)</button><button onclick="start('rr')">2) 풀리그 (모든 파트너와 2번씩)</button>`;
+if(!S)h=`<h2>진행 방식 선택</h2><button style="${M==='block'?'':'opacity:.45'}" onclick="pick('block')">블록 방식</button><button style="${M==='rr'?'':'opacity:.45'}" onclick="pick('rr')">풀리그</button><p><small>${M==='block'?'블록: B, C코트는 실력 1위부터 순서대로 넣어요.':'풀리그: B1, B2를 나눠진 그대로 넣어요.'} 이름과 순서는 시작 전에 수정할 수 있어요.</small></p>`+(M==='block'?['A코트 (실력순)','B코트 (실력순)','C코트 (실력순)']:['A코트 (실력순)','B1','B2']).map((l,i)=>`<h2>${l}</h2><textarea rows="3" aria-label="${l}" placeholder="이름을 쉼표로 구분" oninput="draft[${i}]=this.value">${esc(draft[i])}</textarea>`).join('')+`<button onclick="start(M)">${M==='block'?'블록 방식':'풀리그'}으로 시작</button>`;
 else if(S.ended)h='<h2>🏆 대회 종료</h2>'+table()+'<p>'+btn('dlAll','진행자: 전체 결과 엑셀')+'</p><p><select id="who" aria-label="선수"><option value="">선수 선택</option>'+opts(S.p.map((_,i)=>i),'')+'</select> '+btn('dlOne','선수 결과 다운로드')+'</p>'+btn('undo','진행자: 종료 취소')+btn('reset','진행자: 처음부터');
 else h=`<h2>${S.mode==='rr'?'풀리그':S.blk+'블록'} · ${S.i+1} / ${len()}라운드</h2>`+myView()+courts().map(court).join('')+btn('next',S.mode==='block'&&S.i+1>=len()?'진행자: 다음 블록':'진행자: 다음 라운드')+btn('undo','진행자: 되돌리기')+btn('addCourt','진행자: 코트 추가')+table()+btn('finish','진행자: 대회 종료')+btn('reset','진행자: 처음부터');
 $('app').innerHTML=h}
