@@ -8,6 +8,7 @@ input.n{width:64px}button{background:var(--g);color:#fff;border:0;border-radius:
 #note{background:#f2c230;color:#222;padding:10px;border-radius:4px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #8886;padding:4px;text-align:left}
 </style></head><body><h1><img src="logo.png" alt="" style="height:48px;vertical-align:middle;margin-right:8px" onerror="this.outerHTML='🏸 '">Vanminton 랭킹전</h1><p id="net">연결 중…</p><div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const U='https://vanmintonranking1213-default-rtdb.firebaseio.com/v2',PT=[15,10,7,7],N='ABCD';
 let S=null,SC={},D={},draft=['','',''];
@@ -26,7 +27,8 @@ if(g.flat().length<12||g.some(a=>a.length<4))return alert('총 12명 이상, 각
 const pin=prompt('진행자 비밀번호를 정하세요');if(!pin)return;
 const s={id:Date.now(),pin,p:g.flat(),grp:g.flatMap((a,i)=>a.map(()=>i)),n:1,pre:true,done:[],h:[]};
 s.mem=[0,1,2].map(c=>s.grp.map((x,i)=>x===c?i:-1).filter(i=>i>=0));
-const TB=[[0,3,1,2],[4,7,5,6],[0,5,1,4],[2,7,3,6],[0,6,2,4],[1,7,3,5]];s.sch=s.mem.map((q,g)=>g&&q.length===8?TB.map(m=>m.map(j=>q[j])):sched(q));await req('/st',{method:'PUT',body:JSON.stringify(JSON.stringify(s))});load()}
+const TB=[[0,3,1,2],[4,7,5,6],[0,5,1,4],[2,7,3,6],[0,6,2,4],[1,7,3,5]];s.own=true;try{localStorage.setItem('owner',s.id)}catch(e){}
+s.sch=s.mem.map((q,g)=>g&&q.length===8?TB.map(m=>m.map(j=>q[j])):sched(q));await req('/st',{method:'PUT',body:JSON.stringify(JSON.stringify(s))});load()}
 function valid(a,b){const w=Math.max(a,b),l=Math.min(a,b);if(!Number.isInteger(a)||!Number.isInteger(b)||l<0)return false;return S.pre?w===15&&l<15:(w===21&&l<=19)||(w>21&&w<=30&&w-l===2)||(w===30&&l===29)}
 const done=i=>S.done.filter(m=>!m.pre&&m.t.includes(i)).length;
 function plan(c){if(S.pre||!S.last||c>2)return null;const q=S.mem[c],must=q.filter(i=>S.last[i]===undefined),come=q.filter(i=>S.last[i]!==undefined&&S.last[i]!==c);return{must,come,need:Math.max(0,4-must.length)}}
@@ -48,7 +50,7 @@ if(!r.ok)alert(r.status===412?'다른 사람이 먼저 입력했어요.':'저장
 async function admin(fn){if(prompt('진행자 비밀번호')!==S.pin)return alert('비밀번호가 달라요.');await load();const s=JSON.parse(JSON.stringify(S));if(await fn(s)===false)return;
 await req('/st',{method:'PUT',body:JSON.stringify(JSON.stringify(s))});load()}
 const played=i=>[...S.done,...entries().filter(Boolean)].filter(m=>!!m.pre===S.pre&&m.t.includes(i)).length;
-const entries=()=>[0,1,2,3].map(c=>SC[k2(c)]?{...SC[k2(c)],c,pre:S.pre}:null);
+const entries=()=>[0,1,2,3].map(c=>SC[k2(c)]?{...SC[k2(c)],c,pre:S.pre,n:S.n}:null);
 const snap=s=>s.h.push(JSON.stringify([s.n,s.pre,s.mem,s.done.length,s.last||null]));
 function next(){if(S.pre&&S.n>=last())return alert('예선이 끝났어요. 코트 배정을 눌러주세요.');admin(s=>{const all=entries(),e=all.slice(0,3);if(e.some((m,c)=>!m&&(!S.pre||fix(c)))){alert(S.pre?'이번 라운드의 예선 결과를 모두 저장하세요.':'세 코트 결과가 모두 필요해요.');return false}
 snap(s);s.done.push(...all.filter(Boolean));
@@ -63,7 +65,7 @@ const cmp=(a,b)=>st[b].w/st[b].g-st[a].w/st[a].g||st[b].d/st[b].g-st[a].d/st[a].
 [0,1,2].forEach(g=>S.p.map((_,i)=>i).filter(i=>S.grp[i]===g).sort(cmp).forEach((i,n)=>rank[i]=n));
 const o=S.p.map((_,i)=>i).sort((a,b)=>(S.grp[a]>0)-(S.grp[b]>0)||rank[a]-rank[b]||cmp(a,b));
 const x=Math.ceil(o.length/3),y=Math.ceil((o.length-x)/2);s.mem=[o.slice(0,x),o.slice(x,x+y),o.slice(x+y)];s.pre=false;s.last=null;s.n++})}
-function undo(){admin(s=>{const p=s.h.pop();if(!p)return false;const[n,pre,mem,len,last]=JSON.parse(p);Object.assign(s,{n,pre,mem,last});s.done.length=len})}
+function undo(){admin(s=>{const p=s.h.pop();if(!p)return false;const[n,pre,mem,len,last]=JSON.parse(p);Object.assign(s,{n,pre,mem,last,ended:false});s.done.length=len})}
 function extra(){admin(s=>{s.d=!s.d})}
 function del(c){admin(async()=>{await req('/s/'+k2(c),{method:'DELETE'});load();return false})}
 async function reset(){if(prompt('진행자 비밀번호')!==S.pin||!confirm('모든 기록을 지울까요?'))return;await req('',{method:'DELETE'});D={};load()}
@@ -76,12 +78,38 @@ const mine=S.mem[c]||[],order=c===3?S.p.map((_,i)=>i).sort((a,b)=>played(a)-play
 const sel=j=>`<select aria-label="선수 ${j+1}" onchange="set('${k}','p${j}',this.value)"><option value="">선수 선택</option>${order.map(i=>`<option value="${i}" ${String(D[k]?.['p'+j])===String(i)?'selected':''}>${nm(i)}</option>`).join('')}</select>`;
 return`<div class="c">${title}<p><small>${c===3?'이번 라운드에 쉬는 사람 중 게임 수가 적은 4명이 뛰세요.':'이 코트 인원: '+mine.map(i=>nm(i)+'('+played(i)+')').join(', ')}</small></p>${advice(c)}${history(c)}<p>팀 1: ${sel(0)} ${sel(1)} ${num('a')}</p><p>팀 2: ${sel(2)} ${sel(3)} ${num('b')}</p><button onclick="submit(${c})">코트 ${N[c]} 결과 저장</button></div>`}
 function table(){const p=S.p.map(n=>({n,pts:0,g:0,w:0,d:0,all:0}));
-[...S.done,...entries().filter(Boolean)].forEach(m=>m.t.forEach((i,j)=>{const x=p[i],d=j<2?m.a-m.b:m.b-m.a;if(!!m.pre!==S.pre)return;x.g++;x.d+=d;if(d>0){x.w++;if(!m.pre)x.pts+=PT[m.c]+d}}));
+[...S.done,...(S.ended?[]:entries().filter(Boolean))].forEach(m=>m.t.forEach((i,j)=>{const x=p[i],d=j<2?m.a-m.b:m.b-m.a;if(!!m.pre!==S.pre)return;x.g++;x.d+=d;if(d>0){x.w++;if(!m.pre)x.pts+=PT[m.c]+d}}));
 p.sort((a,b)=>b.pts-a.pts||b.w-a.w||b.d-a.d);
 return'<h2>순위</h2><table><tr><th>#</th><th>이름</th><th>게임수</th><th>승</th><th>패</th><th>득실차</th><th>점수</th></tr>'+p.map((x,n)=>`<tr><td>${n+1}</td><td>${esc(x.n)}</td><td>${x.g}</td><td>${x.w}</td><td>${x.g-x.w}</td><td>${x.d}</td><td>${x.pts}</td></tr>`).join('')+'</table>'}
+function owner(){return true}
+function finish(){if(!owner())return;if(!confirm('대회를 종료할까요? 저장된 코트 결과까지 포함돼요.'))return;admin(s=>{snap(s);s.done.push(...entries().filter(Boolean));s.n++;s.ended=true})}
+const all=()=>S.done;
+function stats(){const P=S.p.map((n,i)=>({i,n,g:0,w:0,d:0,pts:0,mg:0,mw:0,md:0,pg:0,pw:0,pd:0,with:{},vs:{}}));
+const add=(o,k,w,d)=>{const x=o[k]=o[k]||{g:0,w:0,d:0};x.g++;x.w+=w;x.d+=d};
+all().forEach(m=>m.t.forEach((i,j)=>{const x=P[i],d=j<2?m.a-m.b:m.b-m.a,w=d>0?1:0;x.g++;x.w+=w;x.d+=d;
+if(m.pre){x.pg++;x.pw+=w;x.pd+=d}else{x.mg++;x.mw+=w;x.md+=d;if(w)x.pts+=PT[m.c]+d}
+add(x.with,m.t[j^1],w,d);(j<2?[m.t[2],m.t[3]]:[m.t[0],m.t[1]]).forEach(o=>add(x.vs,o,w,d))}));
+const fin=[...P].sort((a,b)=>b.pts-a.pts||b.mw-a.mw||b.md-a.md),pre=[...P].sort((a,b)=>b.pw/(b.pg||1)-a.pw/(a.pg||1)||b.pd-a.pd);
+P.forEach(x=>{x.rank=fin.indexOf(x)+1;x.prank=pre.indexOf(x)+1});return{P,fin}}
+const rate=(w,g)=>g?Math.round(w/g*100)+'%':'-',avg=(d,g)=>g?Math.round(d/g*10)/10:0;
+const HEAD=['구분','라운드','코트','팀1 선수1','팀1 선수2','팀1 점수','팀2 점수','팀2 선수1','팀2 선수2','점수차'];
+const row=m=>{const p=m.t.map(i=>S.p[i]);return[m.pre?'예선':'메인',m.n??'','ABCD'[m.c],p[0],p[1],m.a,m.b,p[2],p[3],Math.abs(m.a-m.b)]};
+const rec=(o)=>Object.entries(o).map(([k,x])=>[S.p[k],x.g,x.w,x.g-x.w,rate(x.w,x.g),avg(x.d,x.g)]).sort((a,b)=>b[2]/b[1]-a[2]/a[1]||b[5]-a[5]);
+function playerRows(x){const h=['게임','승','패','승률','평균 득실'];return[['이름',x.n],['최종 순위',x.rank],['예선 순위',x.prank],['총 게임',x.g],['승',x.w],['패',x.g-x.w],['승률',rate(x.w,x.g)],['평균 득실차',avg(x.d,x.g)],['점수',x.pts],[],
+['파트너 (위가 좋은 조합)'],['이름',...h],...rec(x.with),[],['상대 전적 (아래가 천적)'],['이름',...h],...rec(x.vs),[],['내 경기'],HEAD,...all().filter(m=>m.t.includes(x.i)).map(row)]}
+function book(list){if(!window.XLSX)return alert('엑셀 기능을 불러오지 못했어요. 새로고침해 주세요.');const wb=XLSX.utils.book_new();list.forEach(([n,r])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(r),n.replace(/[\\\/?*\[\]:]/g,'').slice(0,31)));return wb}
+function dlAll(){const{P,fin}=stats(),pr={};all().forEach(m=>[[0,1,m.a-m.b],[2,3,m.b-m.a]].forEach(([i,j,d])=>{const k=[m.t[i],m.t[j]].sort((a,b)=>a-b).join('-'),x=pr[k]=pr[k]||{g:0,w:0,d:0};x.g++;x.w+=d>0;x.d+=d}));
+const main=all().filter(m=>!m.pre).sort((a,b)=>Math.abs(a.a-a.b)-Math.abs(b.a-b.b));
+const sheets=[['개인 요약',[['최종','이름','점수','게임','승','패','승률','평균 득실차','예선 순위','순위 변화'],...fin.map(x=>[x.rank,x.n,x.pts,x.g,x.w,x.g-x.w,rate(x.w,x.g),avg(x.d,x.g),x.prank,x.prank-x.rank])]],
+['파트너 조합',[['조합','게임','승','승률','평균 득실'],...Object.entries(pr).map(([k,x])=>[k.split('-').map(i=>S.p[i]).join(' · '),x.g,x.w,rate(x.w,x.g),avg(x.d,x.g)]).sort((a,b)=>b[2]/b[1]-a[2]/a[1]||b[1]-a[1]||b[4]-a[4])]],
+['접전과 압승',[['가장 접전 5경기'],HEAD,...main.slice(0,5).map(row),[],['가장 압승 5경기'],HEAD,...main.slice(-5).reverse().map(row)]],
+['전체 경기',[HEAD,...all().map(row)]],...P.map((x,i)=>[(i+1)+'_'+x.n,playerRows(x)])];
+const wb=book(sheets);if(wb)XLSX.writeFile(wb,'vanminton_전체결과.xlsx')}
+function dlOne(){const v=$('who').value;if(v==='')return alert('선수를 선택하세요.');const x=stats().P[v],wb=book([[x.n,playerRows(x)]]);if(wb)XLSX.writeFile(wb,'vanminton_'+x.n+'.xlsx')}
+function endView(){return'<h2>🏆 대회 종료</h2>'+table()+'<p><button onclick="dlAll()">전체 결과 엑셀 (선수별 탭 포함)</button></p><p><select id="who" aria-label="선수"><option value="">선수 선택</option>'+S.p.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('')+'</select> <button onclick="dlOne()">선수 결과 다운로드</button></p><p>'+(owner()?'<button onclick="undo()">진행자: 종료 취소</button> ':'')+'<button onclick="reset()">진행자: 처음부터</button></p>'}
 function draw(){const f=document.activeElement;if(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName))return;let h;
 if(!S)h=['A조','B조 (실력 1위부터 순서대로)'].map((l,i)=>`<h2>${l}</h2><textarea rows="3" aria-label="${l}" placeholder="이름을 쉼표로 구분" oninput="draft[${i}]=this.value">${esc(draft[i])}</textarea>`).join('')+'<button onclick="start()">시작 (12명 이상)</button>';
-else h=`<h2>${S.pre?'예선':'승강전'} · ${S.n}${S.pre?' / '+last():''}라운드</h2>`+''+(!S.pre&&(S.d||SC[k2(3)])?[0,1,2,3]:[0,1,2]).map(court).join('')+(S.pre?'':'<button onclick="extra()">진행자: 코트 D '+(S.d?'닫기':'추가')+'</button>')+'<button onclick="next()">진행자: 다음 라운드</button>'+(S.pre?'<button onclick="place()">진행자: 예선 끝, 코트 배정</button>':'')+'<button onclick="undo()">진행자: 되돌리기</button>'+table()+'<p><button onclick="reset()">진행자: 처음부터</button></p>';
+else if(S.ended)h=endView();else h=`<h2>${S.pre?'예선':'승강전'} · ${S.n}${S.pre?' / '+last():''}라운드</h2>`+''+(!S.pre&&(S.d||SC[k2(3)])?[0,1,2,3]:[0,1,2]).map(court).join('')+(S.pre?'':'<button onclick="extra()">진행자: 코트 D '+(S.d?'닫기':'추가')+'</button>')+'<button onclick="next()">진행자: 다음 라운드</button>'+(S.pre?'<button onclick="place()">진행자: 예선 끝, 코트 배정</button>':'')+'<button onclick="undo()">진행자: 되돌리기</button>'+table()+(S.pre||!owner()?'':'<p><button onclick="finish()">진행자: 대회 종료</button></p>')+'<p><button onclick="reset()">진행자: 처음부터</button></p>';
 $('app').innerHTML=h}
 document.addEventListener('focusout',()=>setTimeout(draw,300));
 load();const es=new EventSource(U+'.json');['put','patch'].forEach(e=>es.addEventListener(e,load));
